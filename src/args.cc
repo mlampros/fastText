@@ -194,6 +194,25 @@ void Args::parseArgs(const std::vector<std::string>& args) {
   if (wordNgrams <= 1 && maxn == 0) {
     bucket = 0;
   }
+  // Training arguments that would hang (no worker thread), abort R (n-gram hash
+  // modulo a bucket count below 1) or fail with an unclear allocation error.
+  // 'quantize' also calls parseArgs(); its thread count is checked in startThreads().
+  if (command == "supervised" || command == "skipgram" || command == "cbow") {
+    if (thread < 1) {
+      Rcpp::stop("the 'thread' argument must be at least 1 (got " + std::to_string(thread) + ")");
+    }
+    if (dim < 0) {
+      Rcpp::stop("the 'dim' argument must not be negative (got " + std::to_string(dim) + ")");
+    }
+    // Dictionary::computeSubwords() compares the n-gram length (size_t) with minn
+    // and maxn, so a negative maxn means no upper limit and a negative minn means
+    // no n-gram at all: character n-grams are built when this is true.
+    bool uses_char_ngrams = maxn != 0 && minn >= 0 && (maxn < 0 || minn <= maxn);
+    bool uses_ngrams = wordNgrams > 1 || uses_char_ngrams;
+    if (uses_ngrams && bucket < 1) {
+      Rcpp::stop("the 'bucket' argument must be at least 1 when word n-grams (wordNgrams > 1) or character n-grams (maxn > 0) are used (got " + std::to_string(bucket) + ")");
+    }
+  }
 }
 
 void Args::printHelp() {

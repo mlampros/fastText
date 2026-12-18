@@ -8,6 +8,8 @@
 * `fasttext_interface()` maps the `model`, `test_data`, `k` and `th` parameters of the `predict`, `predict-prob`, `test` and `test-label` commands by name, so their order in the list no longer matters, and `th` without `k` uses `k = 1`. Calls in the documented order give the same results as before.
 * `fasttext_interface()` gives a clear error when `input` or `output` is missing for a training or `quantize` command, or `model` or `test_data` for a prediction or test command.
 * `fasttext_interface()` no longer warns that data will be appended when a training command is called with `remove_previous_file = FALSE`: training always rewrites its progress-log file, which is now documented.
+* Training (`supervised`, `skipgram`, `cbow`) gives an R error for `thread` below 1 (before, training never returned), for a negative `dim` (before, an unclear vector-size error) and for `bucket` below 1 when word n-grams (`wordNgrams > 1`) or character n-grams are used (before, R was aborted). `quantize` with `retrain` also requires `thread` of at least 1. Calls that worked before give the same results.
+* Training can now be interrupted (Ctrl+C / Esc) and stops at an R time limit (`setTimeLimit()`): the worker threads are stopped and an error "fastText training was interrupted" is raised; the model is not saved (the `.bin` output file stays empty).
 
 
 ## fastText 1.0.8

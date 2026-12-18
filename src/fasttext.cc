@@ -653,7 +653,7 @@ void FastText::trainThread(int32_t threadId) {
   const int64_t ntokens = dict_->ntokens();
   int64_t localTokenCount = 0;
   std::vector<int32_t> line, labels;
-  while (tokenCount_ < args_->epoch * ntokens) {
+  while (tokenCount_ < args_->epoch * ntokens && !stopTraining_) {
     real progress = real(tokenCount_) / (args_->epoch * ntokens);
     real lr = args_->lr * (1.0 - progress);
     if (args_->model == model_name::sup) {
@@ -760,11 +760,23 @@ void FastText::train(const Args& args, std::string pth = "", int MilliSecs = 100
   }
 }
 
+// Called through R_ToplevelExec(): an interrupt or an error (e.g. an elapsed time
+// limit) raised here cannot jump over the C++ frames of the training.
+static void fasttext_check_interrupt(void* /*unused*/) {
+  R_CheckUserInterrupt();
+}
+
 void FastText::startThreads(std::string pth, int MilliSecs) {
 
+  // without a worker thread the wait loop below would never end
+  if (args_->thread < 1) {
+    Rcpp::stop("the 'thread' argument must be at least 1 (got " + std::to_string(args_->thread) + ")");
+  }
   start_ = std::chrono::steady_clock::now();
   tokenCount_ = 0;
   loss_ = -1;
+  stopTraining_ = false;
+  bool interrupted = false;
   std::vector<std::thread> threads;
   for (int32_t i = 0; i < args_->thread; i++) {
     // threads.push_back(std::thread([=]() { trainThread(i); }));                   // this gives warning: implicit capture of 'this' via '[=]' is deprecated in C++20 [-Wdeprecated]
@@ -792,6 +804,12 @@ void FastText::startThreads(std::string pth, int MilliSecs) {
   // Same condition as trainThread
   while (tokenCount_ < args_->epoch * ntokens) {
     std::this_thread::sleep_for(std::chrono::milliseconds(MilliSecs));      // 100
+    // only the main thread calls R; the workers see the atomic flag and return
+    if (!R_ToplevelExec(fasttext_check_interrupt, NULL)) {
+      interrupted = true;
+      stopTraining_ = true;
+      break;
+    }
     if (loss_ >= 0 && args_->verbose > 1) {
       real progress = real(tokenCount_) / (args_->epoch * ntokens);
       Rcpp::Rcout << "\r";
@@ -801,6 +819,9 @@ void FastText::startThreads(std::string pth, int MilliSecs) {
 
   for (int32_t i = 0; i < args_->thread; i++) {
     threads[i].join();
+  }
+  if (interrupted) {
+    Rcpp::stop("fastText training was interrupted (user interrupt or R time limit)");
   }
   if (args_->verbose > 0) {
     Rcpp::Rcout << "\r";
