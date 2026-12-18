@@ -5,3 +5,9 @@
 ^docs$
 ^pkgdown$
 ^README.Rmd$
+^CLAUDE\.md$
+^FINDINGS\.md$
+^PERF_BASELINE\.md$
+^REFACTOR\.md$
+^REVIEW\.md$
+^\.claude$
