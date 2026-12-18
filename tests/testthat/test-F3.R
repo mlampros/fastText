@@ -1,6 +1,7 @@
 # Training: invalid arguments (thread < 1, dim < 0, bucket < 1 with n-grams)
 # must give an R error instead of hanging or aborting R, and training must
-# stop when R is interrupted (user interrupt or a time limit).
+# stop when R is interrupted (user interrupt or a time limit; tested in
+# test-F3-interrupt-condition.R). Training uses at most 2 threads (CRAN limit).
 
 f3_train_file <- testthat::test_path("cooking_supervised.txt")
 
@@ -185,12 +186,12 @@ testthat::test_that("the argument checks give the same result with 1 and several
   testthat::skip_if_not(f3_checks_exist(), "the old code aborts R on bucket = 0 with n-grams")
   td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
   e1 <- f3_error(f3_train(td, thread = 1, bucket = 0, wordNgrams = 2))
-  e4 <- f3_error(f3_train(td, thread = 4, bucket = 0, wordNgrams = 2))
-  testthat::expect_identical(e1, e4)
+  e2 <- f3_error(f3_train(td, thread = 2, bucket = 0, wordNgrams = 2))
+  testthat::expect_identical(e1, e2)
   testthat::expect_false(is.na(e1))
   e1 <- f3_error(f3_train(td, thread = 1, dim = -2))
-  e4 <- f3_error(f3_train(td, thread = 4, dim = -2))
-  testthat::expect_identical(e1, e4)
+  e2 <- f3_error(f3_train(td, thread = 2, dim = -2))
+  testthat::expect_identical(e1, e2)
 })
 
 
@@ -207,28 +208,10 @@ testthat::test_that("valid training is unchanged: 1 thread is reproducible, seve
   }
   f3_train(td, output = file.path(td, "a"), thread = 1, wordNgrams = 2, epoch = 3)
   f3_train(td, output = file.path(td, "b"), thread = 1, wordNgrams = 2, epoch = 3)
-  f3_train(td, output = file.path(td, "c"), thread = 4, wordNgrams = 2, epoch = 3)
+  f3_train(td, output = file.path(td, "c"), thread = 2, wordNgrams = 2, epoch = 3)
   testthat::expect_identical(vecs(file.path(td, "a")), vecs(file.path(td, "b")))
   # multi-threaded training updates shared weights without locks (by design), so
   # only the dictionary is compared across thread counts
   testthat::expect_identical(dump_dict(file.path(td, "a.bin")), dump_dict(file.path(td, "c.bin")))
   testthat::expect_identical(length(vecs(file.path(td, "c"))), length(vecs(file.path(td, "a"))))
-})
-
-
-testthat::test_that("training stops with an error when the R time limit is reached (1 and several threads)", {
-  td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
-  big <- file.path(td, "big.txt")
-  writeLines(rep(readLines(f3_train_file), length.out = 10000), big)
-  for (th in c(1, 4)) {
-    t0 <- Sys.time()
-    msg <- local({
-      on.exit(setTimeLimit(), add = TRUE)
-      setTimeLimit(elapsed = 0.5, transient = TRUE)
-      f3_error(f3_train(td, input = big, dim = 50, epoch = 5 * th, thread = th))
-    })
-    elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
-    testthat::expect_match(msg, "interrupted", label = paste("thread", th, "->", msg))
-    testthat::expect_lt(elapsed, 30)
-  }
 })
