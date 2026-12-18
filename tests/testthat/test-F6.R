@@ -52,8 +52,8 @@ test_that("every progress value has one decimal and lies in [0, 100.x]", {
   # base-R reference: a 1-decimal number of width 5, as sprintf("%5.1f") writes it
   expect_identical(f6_progress_field(res$file), paste0("Progress: ", sprintf("%5.1f", p), "%"))
   expect_true(all(p >= 0))
-  # the worker threads may count a few tokens past the end before they stop
-  expect_true(all(p <= 101))
+  # a progress never passes 100%, even when the workers count past the end
+  expect_true(all(p <= 100))
   # non-decreasing during training (the last, final line is always 100.0)
   p_run <- p[-length(p)]
   expect_identical(p_run, cummax(p_run))
@@ -88,6 +88,41 @@ test_that("plot_progress_logs() reads the 1-decimal progress", {
   expect_true(100 %in% df$progress)
   # values between whole-number steps are kept (before, all of 10..99 were 10, 20, ...)
   expect_true(any(df$progress >= 10 & df$progress %% 10 != 0))
+})
+
+# A short input: the workers count their last lines past the end while the main
+# thread sleeps, so before the fix a line after the sleep could say e.g. 104.3%
+# (with a negative learning rate) and then drop back to 100.0% on the last line.
+f6_train_short <- function(dir, thread, run) {
+  log_file <- file.path(dir, paste0("short_", thread, "_", run, ".txt"))
+  console <- utils::capture.output(
+    fasttext_interface(list(command = "supervised",
+                            input = testthat::test_path("cooking_supervised.txt"),
+                            output = file.path(dir, paste0("ms_", thread, "_", run)), dim = 5,
+                            verbose = 2, thread = thread, epoch = 5, bucket = 1000),
+                       path_output = log_file, MilliSecs = 1))
+  console <- unlist(strsplit(console, "\r", fixed = TRUE))
+  list(file = readLines(log_file), console = grep("^Progress:", console, value = TRUE))
+}
+
+test_that("progress stops at 100% and the learning rate at 0 (1 and 4 threads)", {
+  dir <- tempfile(); dir.create(dir); on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  for (thread in c(1, 4)) {
+    for (run in 1:3) {
+      res <- f6_train_short(dir, thread, run)
+      p <- f6_progress_value(res$file)
+      lr <- f6_field(res$file, "lr")
+      expect_false(anyNA(p))
+      expect_true(all(p >= 0 & p <= 100))
+      # non-decreasing up to the final line, which is exactly 100.0%
+      expect_identical(p, cummax(p))
+      expect_identical(f6_progress_field(res$file[length(res$file)]), "Progress: 100.0%")
+      # lr = lr0 * (1 - progress) is never negative
+      expect_true(all(lr >= 0))
+      # the console shows the same progress
+      expect_identical(f6_progress_field(res$file), f6_progress_field(res$console))
+    }
+  }
 })
 
 test_that("1 thread and 2 threads write the same log format", {

@@ -839,7 +839,8 @@ void FastText::startThreads(std::string pth, int MilliSecs) {
       throw;
     }
     if (loss_ >= 0 && args_->verbose > 1) {
-      real progress = real(tokenCount_) / (args_->epoch * ntokens);
+      // the workers may count their last lines past the end during the sleep: at most 100%
+      real progress = std::min(real(tokenCount_) / (args_->epoch * ntokens), real(1.0));
       Rcpp::Rcout << "\r";
       printInfo(progress, loss_, Rcpp::Rcout, out, pth);
     }
