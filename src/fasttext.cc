@@ -284,7 +284,8 @@ void FastText::printInfo(real progress, real loss, std::ostream& log_stream, std
 
   if (pth != "") {
     std::stringstream stream;
-    stream << "Progress: " << std::setprecision(1) << std::setw(5) << progress << "%" << " words/sec/thread: " << std::setw(7) << int64_t(wst) << " lr: " << std::setw(9) << std::setprecision(6) << lr << " loss: " << std::setw(9) << std::setprecision(6) << loss << " ETA: " << std::setw(3) << etah << "h" << std::setw(2) << etam << "m\n";
+    // progress with 1 decimal (std::fixed) as on the console; lr and loss keep 6 significant digits
+    stream << "Progress: " << std::fixed << std::setprecision(1) << std::setw(5) << progress << "%" << std::defaultfloat << " words/sec/thread: " << std::setw(7) << int64_t(wst) << " lr: " << std::setw(9) << std::setprecision(6) << lr << " loss: " << std::setw(9) << std::setprecision(6) << loss << " ETA: " << std::setw(3) << etah << "h" << std::setw(2) << etam << "m\n";
     out << stream.str();
   }
 

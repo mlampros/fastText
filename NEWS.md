@@ -12,6 +12,7 @@
 * Training can now be interrupted (Ctrl+C / Esc) and stops at an R time limit (`setTimeLimit()`): the worker threads are stopped and an error "fastText training was interrupted" is raised; the model is not saved (the `.bin` output file stays empty).
 * `supervised` training gives an R error when the input has no labels (no word starts with the `label` prefix at least `minCountLabel` times). Before, a model without labels was saved and predicting with it aborted R. Predicting with such a model, saved by an earlier version, now gives an R error as well. Inputs with labels give the same results as before.
 * Loading a truncated or corrupt model file (`.bin` or `.ftz`, for example from an interrupted download or copy) now gives the R error "Model file is truncated or corrupt!" in every command that loads a model, including `language_identification()`. Before, a file cut inside its dictionary made R loop forever while using more and more memory, and a file cut inside its last matrix was accepted with the missing values set to 0. Complete model files give the same results as before.
+* The training progress-log file (`path_output` of `fasttext_interface()`) now gives the progress with one decimal, as the console does. Before, it was written with one significant digit (for example `5e+01%` for 45.3% and `1e+02%` for 100%), so `plot_progress_logs()` returned only the steps 10, 20, ..., 100 above 10%. Results change: the `progress` column of `plot_progress_logs()` now has the precise values; learning rate and loss are written as before.
 
 
 ## fastText 1.0.8
