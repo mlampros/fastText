@@ -4,6 +4,10 @@
 * `language_identification()` now returns one row per input text (or per line of an input file). Before, with `k = 1` a text without any label above `th` was dropped (the rows no longer matched the inputs, and an error was raised when no text passed `th`), and a text containing line breaks gave several rows. Results can change for these inputs: such texts now give a row with `NA`, and line breaks inside a text are treated as spaces.
 * `language_identification()` converts the predictions in a vectorised way for every `k` and no longer starts extra threads or processes; the `threads` argument is kept but has no effect.
 * `language_identification()` treats a character vector of more than one element always as texts (an element that names a file no longer causes an error), gives a clear error for a zero-length input, and removes its temporary files also when it fails.
+* `fasttext_interface()` passes whole numbers of 100000 and more unchanged to fastText. Before, a value such as `bucket = 1000000` was written as `1e+06` and the model was trained with `bucket = 1` (the same for any integer parameter, and for `k`). Results change for such values: the model now uses the value that was given.
+* `fasttext_interface()` maps the `model`, `test_data`, `k` and `th` parameters of the `predict`, `predict-prob`, `test` and `test-label` commands by name, so their order in the list no longer matters, and `th` without `k` uses `k = 1`. Calls in the documented order give the same results as before.
+* `fasttext_interface()` gives a clear error when `input` or `output` is missing for a training or `quantize` command, or `model` or `test_data` for a prediction or test command.
+* `fasttext_interface()` no longer warns that data will be appended when a training command is called with `remove_previous_file = FALSE`: training always rewrites its progress-log file, which is now documented.
 
 
 ## fastText 1.0.8

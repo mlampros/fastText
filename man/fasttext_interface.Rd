@@ -22,7 +22,7 @@ fasttext_interface(
 
 \item{path_input}{a character string specifying the path to the input data file}
 
-\item{remove_previous_file}{a boolean. If TRUE, in case that the \emph{path_output} is not an empty string (""), then an existing file with the same output name will be removed}
+\item{remove_previous_file}{a boolean. If TRUE, in case that the \emph{path_output} is not an empty string (""), then an existing file with the same output name will be removed. If FALSE, the output is appended to an existing file. The training commands ('skipgram', 'cbow' and 'supervised') always overwrite an existing progress-log file in \emph{path_output}, whatever the value of this parameter}
 
 \item{print_process_time}{a boolean. If TRUE then the processing time of the function will be printed out in the R session}
 }

@@ -43,7 +43,7 @@ compute_elapsed_time <- function(time_start) {
 #' @param path_output a character string specifying the file path where the process-logs (or output in generally) should be saved
 #' @param path_input a character string specifying the path to the input data file
 #' @param MilliSecs an integer specifying the delay in milliseconds when printing the results to the specified \emph{path_output}
-#' @param remove_previous_file a boolean. If TRUE, in case that the \emph{path_output} is not an empty string (""), then an existing file with the same output name will be removed
+#' @param remove_previous_file a boolean. If TRUE, in case that the \emph{path_output} is not an empty string (""), then an existing file with the same output name will be removed. If FALSE, the output is appended to an existing file. The training commands ('skipgram', 'cbow' and 'supervised') always overwrite an existing progress-log file in \emph{path_output}, whatever the value of this parameter
 #' @param print_process_time a boolean. If TRUE then the processing time of the function will be printed out in the R session
 #' @return a vector of class character that includes the parameters and file paths used as input to the function
 #'
@@ -329,7 +329,8 @@ fasttext_interface <- function(list_params,
   if (!list_params["command"] %in% valid_methods) stop('A valid "command" should be one of "skipgram", "cbow", "supervised", "test", "test-label",
                                                        "quantize", "print-word-vectors", "print-sentence-vectors", "print-ngrams", "nn", "analogies",
                                                        "predict", "predict-prob" or "dump" !', call. = F)
-  if (!remove_previous_file) {
+  # training commands always rewrite their progress-log file (see 'remove_previous_file')
+  if (!remove_previous_file && !list_params[["command"]] %in% c("skipgram", "cbow", "supervised")) {
     if (path_output != "") {
       if (file.exists(path_output)) {
         warning("The specified 'path_output' file already exists! Data will be appended at the end of the file! You can either set the 'remove_previous_file' parameter to
@@ -346,7 +347,17 @@ fasttext_interface <- function(list_params,
     if (!all(names(list_params) %in% c("model", "test_data", "k", "th"))) {
       stop("Valid parameters in case of the 'predict' command are : 'model', 'test_data', 'k' and 'th'", call. = F)
     }
-    input_args <- c(default_arg, default_cmd, as.vector(unlist(list_params)))
+    if (!all(c("model", "test_data") %in% names(list_params))) {
+      stop("The 'model' and 'test_data' arguments must be included in the list of parameters!", call. = F)
+    }
+    # the C++ code expects <model> <test-data> [<k>] [<th>]: order by name; 'th' alone needs k (default 1)
+    k_arg <- if ("k" %in% names(list_params)) list_params[["k"]] else if ("th" %in% names(list_params)) 1 else NULL
+    th_arg <- list_params[["th"]]
+    input_args <- c(
+      default_arg, default_cmd, list_params[["model"]], list_params[["test_data"]],
+      if (!is.null(k_arg)) format_fasttext_arg(k_arg),
+      if (!is.null(th_arg)) format_fasttext_arg(th_arg)
+    )
     give_args_fasttext(input_args, path_output, MilliSecs, "", "", remove_previous_file)
   } else if (default_cmd == "print-word-vectors" || default_cmd == "print-sentence-vectors") {
     if (!"model" %in% names(list_params)) {
@@ -373,7 +384,7 @@ fasttext_interface <- function(list_params,
     if (length(list_params) > 3) {
       stop("Only the 'command', 'model', 'k' and 'query_word' arguments should be included in the list in case of the 'nn' command!", call. = F)
     }
-    input_args <- c(default_arg, default_cmd, list_params[["model"]], list_params[["k"]])
+    input_args <- c(default_arg, default_cmd, list_params[["model"]], format_fasttext_arg(list_params[["k"]]))
     give_args_fasttext(input_args, path_output, MilliSecs, path_input, list_params[["query_word"]], remove_previous_file)
   } else if (default_cmd == "analogies") {
     if (!all(c("model", "k") %in% names(list_params))) {
@@ -382,7 +393,7 @@ fasttext_interface <- function(list_params,
     if (length(list_params) > 2) {
       stop("Only the 'command', 'model' and 'k' arguments should be included in the list in case of the 'analogies' command!", call. = F)
     }
-    input_args <- c(default_arg, default_cmd, list_params[["model"]], list_params[["k"]])
+    input_args <- c(default_arg, default_cmd, list_params[["model"]], format_fasttext_arg(list_params[["k"]]))
     give_args_fasttext(input_args, path_output, MilliSecs, path_input, "", remove_previous_file)
   } else if (default_cmd == "dump") {
     if (!all(c("model", "option") %in% names(list_params))) {
@@ -397,8 +408,11 @@ fasttext_interface <- function(list_params,
     input_args <- c(default_arg, default_cmd, list_params[["model"]], list_params[["option"]])
     give_args_fasttext(input_args, path_output, MilliSecs, path_input, "", remove_previous_file)
   } else {
+    if (!all(c("input", "output") %in% names(list_params))) {
+      stop("The 'input' and 'output' arguments must be included in the list of parameters!", call. = F)
+    }
     names_ <- names(list_params) # get names of parameter-list
-    values_ <- as.vector(unlist(list_params)) # get values of parameter-list
+    values_ <- unlist(lapply(list_params, format_fasttext_arg), use.names = FALSE) # get values of parameter-list
     len_all <- length(names_) + length(values_) # length of both the 'names' and 'values'
     input_args <- rep(NA, len_all + 2) # + 2 due to the 'default_arg' and 'default_cmd'
 
@@ -408,7 +422,7 @@ fasttext_interface <- function(list_params,
     no_value <- c("retrain", "qnorm", "qout") # these parameters do not take a value therefore use NA as value and before passing the 'input_args' to the 'give_args_fasttext' function remove these NA's
 
     count <- 3 # begin from 3 because I've already added the 'default_arg' and 'default_cmd'
-    for (i in 1:length(names_)) {
+    for (i in seq_along(names_)) {
       input_args[count] <- paste0("-", names_[i])
       count <- count + 1
 
@@ -424,6 +438,23 @@ fasttext_interface <- function(list_params,
   if (print_process_time) compute_elapsed_time(time_start = t_start)
 
   return(input_args)
+}
+
+
+#' Format one parameter value for the fastText command line
+#'
+#' Whole numbers are written in fixed notation (1e6 as "1000000", not "1e+06"), because the
+#' C++ parser reads integer parameters with std::stoi(), which stops at the "e". Other values
+#' are written with as.character() (std::stod() reads the exponent form of fractions).
+#'
+#' @param x a parameter value
+#' @return a character vector
+#' @noRd
+format_fasttext_arg <- function(x) {
+  if (is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x)) {
+    return(format(x, scientific = FALSE, trim = TRUE))
+  }
+  as.character(x)
 }
 
 
