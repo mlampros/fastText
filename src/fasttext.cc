@@ -737,6 +737,14 @@ void FastText::train(const Args& args, std::string pth = "", int MilliSecs = 100
   dict_->readFromFile(ifs);
   ifs.close();
 
+  // a supervised model without labels has an empty output matrix: predicting with it
+  // would read past the end of the output vector
+  if (args_->model == model_name::sup && dict_->nlabels() == 0) {
+    throw std::invalid_argument(
+        "The input file has no labels for supervised training: no word starts with the label prefix '" +
+        args_->label + "' (the 'label' argument) at least 'minCountLabel' times!");
+  }
+
   if (args_->pretrainedVectors.size() != 0) {
     loadVectors(args_->pretrainedVectors);
   } else {
