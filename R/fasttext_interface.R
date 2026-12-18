@@ -589,13 +589,13 @@ plot_progress_logs <- function(path_logs = "progress_data.txt",
 #' Language Identification using fastText
 #'
 #'
-#' @param input_obj either a valid character string to a valid path where each line represents a different text extract or a vector of text extracts
+#' @param input_obj either a valid character string to a valid path where each line represents a different text extract or a vector of text extracts. A character vector of length 1 that names an existing file is read as a file; otherwise each element is one text extract, and line breaks inside an element are replaced by spaces
 #' @param pre_trained_language_model_path a valid character string to the pre-trained language identification model path, for more info see https://fasttext.cc/docs/en/language-identification.html
 #' @param k predict top k labels (1 by default)
 #' @param th probability threshold (0.0 by default)
-#' @param threads an integer specifying the number of threads to run in parallel. This parameter applies only if k > 1
+#' @param threads an integer specifying the number of threads. It is kept for backward compatibility and has no effect, because the predictions are converted in a vectorised way
 #' @param verbose if TRUE then information will be printed out in the console
-#' @return an object of class data.table which includes two or more columns with the names 'iso_lang_N' and 'prob_N' where 'N' corresponds to 1 to 'k' input parameter
+#' @return an object of class data.table with one row per text extract (per element of a character vector, or per line of the input file) which includes two or more columns with the names 'iso_lang_N' and 'prob_N' where 'N' corresponds to 1 to 'k' input parameter. Labels with a probability below 'th' (or beyond the number of labels of the model) are NA. For k = 1 the 'prob_1' column is numeric, for k > 1 all columns are of type character
 #'
 #' @references
 #'
@@ -636,16 +636,19 @@ language_identification <- function(input_obj,
   if (verbose) t_start <- proc.time()
   if (!file.exists(pre_trained_language_model_path)) stop(glue::glue("The  '{pre_trained_language_model_path}'  pre-trained weights file does not exist!"), call. = F)
 
-  flag_remove <- FALSE
-  if (is.vector(input_obj) && inherits(input_obj, "character")) {
-    if (all(!(utils::file_test(op = "-f", x = input_obj)))) {
-      tmp_x_data <- tempfile(fileext = ".txt")
-      writeLines(text = input_obj, con = tmp_x_data, sep = "\n")
-      input_obj <- tmp_x_data
-      flag_remove <- TRUE
-    }
-  } else {
+  if (!(is.vector(input_obj) && inherits(input_obj, "character"))) {
     stop("The input 'input_obj' parameter must be either a character vector consisting of character string(s) or a valid path to a file!", call. = F)
+  }
+  if (length(input_obj) == 0) {
+    stop("The input 'input_obj' parameter must have at least one element!", call. = F)
+  }
+
+  if (!(length(input_obj) == 1 && utils::file_test(op = "-f", x = input_obj))) {
+    tmp_x_data <- tempfile(fileext = ".txt")
+    on.exit(if (file.exists(tmp_x_data)) file.remove(tmp_x_data), add = TRUE)
+    # one line per element, so that the output has one row per element
+    writeLines(text = gsub("[\r\n]+", " ", input_obj), con = tmp_x_data, sep = "\n")
+    input_obj <- tmp_x_data
   }
 
   list_params <- list(
@@ -657,6 +660,7 @@ language_identification <- function(input_obj,
   )
 
   pth_res_out <- tempfile(fileext = ".txt")
+  on.exit(if (file.exists(pth_res_out)) file.remove(pth_res_out), add = TRUE)
 
   if (verbose) cat("The 'fasttext' algorithm starts ...\n")
   res <- fasttext_interface(
@@ -664,38 +668,25 @@ language_identification <- function(input_obj,
     path_output = pth_res_out,
     print_process_time = FALSE
   )
-  if (k > 1) {
-    if (verbose) cat(glue::glue("Conversion of the predicted labels and probabilities for k = {k} and threads = {threads} ..."), "\n")
-    vec_dat <- readLines(con = pth_res_out, warn = F)
-    vec_dat <- strsplit(vec_dat, " ")
-    vec_dat <- parallel::mclapply(vec_dat, function(x) {
-      tmp <- trimws(gsub("__label__", "", x), which = "both")
-      if (length(tmp) != k * 2) {
-        fill_tmp <- rep(NA_character_, k * 2)
-        for (idx in 1:length(tmp)) {
-          fill_tmp[idx] <- tmp[idx]
-        }
-        tmp <- fill_tmp
-      }
-      tmp
-    }, mc.cores = threads)
 
-    dtbl_res_in <- do.call(rbind, vec_dat)
-    if (verbose) cat("The predicted labels will be loaded from the temporary file ...\n")
-    dtbl_res_in <- data.table::data.table(dtbl_res_in, stringsAsFactors = F)
-  } else {
-    if (verbose) cat("The predicted labels will be loaded from the temporary file ...\n")
-    dtbl_res_in <- data.table::fread(pth_res_out, header = F, stringsAsFactors = F, nThread = parallel::detectCores())
-    dtbl_res_in$V1 <- trimws(gsub("__label__", "", dtbl_res_in$V1), which = "both")
-  }
+  # one output line per input line: "__label__xx p1 __label__yy p2 ..." (empty if no label passes 'th')
+  if (verbose) cat(glue::glue("Conversion of the predicted labels and probabilities for k = {k} ..."), "\n")
+  vec_dat <- readLines(con = pth_res_out, warn = F)
+  lst_tok <- strsplit(gsub("__label__", "", vec_dat, fixed = TRUE), " ", fixed = TRUE)
+  n_col <- 2 * k
+  mat_res <- matrix(NA_character_, nrow = length(lst_tok), ncol = n_col)
+  len_tok <- lengths(lst_tok)
+  idx_row <- rep(seq_along(lst_tok), len_tok)
+  idx_col <- sequence(len_tok)
+  vec_tok <- unlist(lst_tok, use.names = FALSE)
+  keep <- idx_col <= n_col
+  mat_res[cbind(idx_row[keep], idx_col[keep])] <- vec_tok[keep]
+
+  if (verbose) cat("The predicted labels will be loaded from the temporary file ...\n")
+  dtbl_res_in <- data.table::data.table(mat_res, stringsAsFactors = F)
+  if (k == 1) dtbl_res_in[[2]] <- as.numeric(dtbl_res_in[[2]])
 
   colnames(dtbl_res_in) <- as.vector(sapply(1:k, function(x) c(glue::glue("iso_lang_{x}"), glue::glue("prob_{x}"))))
-
-  if (verbose) cat("The temporary files will be removed ...\n")
-  if (file.exists(pth_res_out)) file.remove(pth_res_out)
-  if (flag_remove) {
-    if (file.exists(tmp_x_data)) file.remove(tmp_x_data)
-  }
 
   if (verbose) compute_elapsed_time(time_start = t_start)
 

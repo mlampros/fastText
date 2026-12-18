@@ -1,4 +1,11 @@
 
+## fastText 1.0.9
+
+* `language_identification()` now returns one row per input text (or per line of an input file). Before, with `k = 1` a text without any label above `th` was dropped (the rows no longer matched the inputs, and an error was raised when no text passed `th`), and a text containing line breaks gave several rows. Results can change for these inputs: such texts now give a row with `NA`, and line breaks inside a text are treated as spaces.
+* `language_identification()` converts the predictions in a vectorised way for every `k` and no longer starts extra threads or processes; the `threads` argument is kept but has no effect.
+* `language_identification()` treats a character vector of more than one element always as texts (an element that names a file no longer causes an error), gives a clear error for a zero-length input, and removes its temporary files also when it fails.
+
+
 ## fastText 1.0.8
 
 * I fixed a bug in the *'language_identification()'* function where input text that could be interpreted as a directory path (e.g. `"../.."` or `"data"` when a `data/` folder exists) caused an error. The fix replaces `file.exists()` with `utils::file_test(op = "-f", ...)` to correctly distinguish regular files from directories (see Github issues: https://github.com/mlampros/fastText/issues/6 and https://github.com/mlampros/fastText/issues/3)
