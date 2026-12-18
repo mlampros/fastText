@@ -242,9 +242,15 @@ void ProductQuantizer::load(std::istream& in) {
   in.read((char*)&nsubq_, sizeof(nsubq_));
   in.read((char*)&dsub_, sizeof(dsub_));
   in.read((char*)&lastdsub_, sizeof(lastdsub_));
+  if (in.fail() || dim_ < 0) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   centroids_.resize(dim_ * ksub_);
   for (auto i = 0; i < centroids_.size(); i++) {
     in.read((char*)&centroids_[i], sizeof(real));
+  }
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
   }
 }
 

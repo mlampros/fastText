@@ -199,6 +199,9 @@ void FastText::loadModel(const std::string& filename) {
     throw std::invalid_argument(filename + " cannot be opened for loading!");
   }
   if (!checkModel(ifs)) {
+    if (ifs.fail()) {
+      throw std::invalid_argument("Model file is truncated or corrupt!");
+    }
     throw std::invalid_argument(filename + " has wrong file format!");
   }
   loadModel(ifs);
@@ -212,6 +215,9 @@ void FastText::loadModel(std::istream& in) {
   qinput_ = std::make_shared<QMatrix>();
   qoutput_ = std::make_shared<QMatrix>();
   args_->load(in);
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (version == 11 && args_->model == model_name::sup) {
     // backward compatibility: old supervised models do not use char ngrams.
     args_->maxn = 0;
@@ -220,6 +226,9 @@ void FastText::loadModel(std::istream& in) {
 
   bool quant_input;
   in.read((char*)&quant_input, sizeof(bool));
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (quant_input) {
     quant_ = true;
     qinput_->load(in);
@@ -235,6 +244,9 @@ void FastText::loadModel(std::istream& in) {
   }
 
   in.read((char*)&args_->qout, sizeof(bool));
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (quant_ && args_->qout) {
     qoutput_->load(in);
   } else {

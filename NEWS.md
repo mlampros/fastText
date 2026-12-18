@@ -11,6 +11,7 @@
 * Training (`supervised`, `skipgram`, `cbow`) gives an R error for `thread` below 1 (before, training never returned), for a negative `dim` (before, an unclear vector-size error) and for `bucket` below 1 when word n-grams (`wordNgrams > 1`) or character n-grams are used (before, R was aborted). `quantize` with `retrain` also requires `thread` of at least 1. Calls that worked before give the same results.
 * Training can now be interrupted (Ctrl+C / Esc) and stops at an R time limit (`setTimeLimit()`): the worker threads are stopped and an error "fastText training was interrupted" is raised; the model is not saved (the `.bin` output file stays empty).
 * `supervised` training gives an R error when the input has no labels (no word starts with the `label` prefix at least `minCountLabel` times). Before, a model without labels was saved and predicting with it aborted R. Predicting with such a model, saved by an earlier version, now gives an R error as well. Inputs with labels give the same results as before.
+* Loading a truncated or corrupt model file (`.bin` or `.ftz`, for example from an interrupted download or copy) now gives the R error "Model file is truncated or corrupt!" in every command that loads a model, including `language_identification()`. Before, a file cut inside its dictionary made R loop forever while using more and more memory, and a file cut inside its last matrix was accepted with the missing values set to 0. Complete model files give the same results as before.
 
 
 ## fastText 1.0.8
