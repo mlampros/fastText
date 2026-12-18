@@ -28,13 +28,30 @@ f3_checks_exist <- function() {
   grepl("'dim'", f3_error(f3_train(td, dim = -5)), fixed = TRUE)
 }
 
-# Reference rule written in R: which training arguments are invalid.
+# Reference rule written in R from what training reads, not from the C++ check:
+# - the input matrix has nwords + bucket rows, so a bucket below 0 is never valid
+#   (parseArgs() sets it to 0 when wordNgrams <= 1 and maxn == 0);
+# - an n-gram row is hash %% bucket, so bucket must be at least 1 when n-grams are hashed;
+# - word n-grams are hashed only for supervised lines (the skipgram / cbow line
+#   reader keeps word ids only);
+# - character n-grams: every length n = 1, 2, ... of a word with n >= minn and
+#   n <= maxn, both compared as unsigned numbers (a negative value is huge).
 f3_expected_bad <- function(command, thread, dim, bucket, wordNgrams, maxn, minn) {
-  # character n-gram lengths are compared as unsigned numbers in the C++ code: a
-  # negative maxn means no upper limit, a negative minn means no n-gram at all
-  uses_char <- maxn != 0 && minn >= 0 && (maxn < 0 || minn <= maxn)
-  uses_ngrams <- wordNgrams > 1 || uses_char
-  c(thread = thread < 1, dim = dim < 0, bucket = uses_ngrams && bucket < 1)
+  if (wordNgrams <= 1 && maxn == 0) bucket <- 0
+  unsigned <- function(x) if (x < 0) Inf else x
+  lens <- 1:20   # n-gram lengths of a 18-letter word with its "<" and ">"
+  char_ngrams <- any(lens >= unsigned(minn) & lens <= unsigned(maxn))
+  word_ngrams <- command == "supervised" && wordNgrams > 1
+  c(thread = thread < 1, dim = dim < 0,
+    bucket = bucket < 0 || ((char_ngrams || word_ngrams) && bucket < 1))
+}
+
+# TRUE when negative buckets are refused (a negative bucket with no n-gram hashed
+# aborts R on code without that check)
+f3_negative_bucket_checked <- function() {
+  td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
+  f3_checks_exist() &&
+    grepl("not be negative", f3_error(f3_train(td, bucket = -1, wordNgrams = 2)), fixed = TRUE)
 }
 
 
@@ -83,23 +100,68 @@ testthat::test_that("bucket below 1 with word or character n-grams gives an erro
 })
 
 
-testthat::test_that("argument checks agree with a reference rule written in R over a grid", {
-  testthat::skip_if_not(f3_checks_exist(), "the old code hangs or aborts R on part of the grid")
+testthat::test_that("skipgram and cbow ignore wordNgrams, so bucket = 0 without character n-grams trains as before", {
   td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
+  for (cmd in c("skipgram", "cbow")) {
+    for (wng in c(2, 3)) {
+      out <- file.path(td, paste0(cmd, wng))
+      testthat::expect_error(f3_train(td, command = cmd, output = out, wordNgrams = wng,
+                                      maxn = 0, bucket = 0), NA)
+      # the model holds one vector per word and no n-gram row
+      vec <- readLines(paste0(out, ".vec"))
+      testthat::expect_identical(length(vec) - 1L, as.integer(strsplit(vec[1], " ")[[1]][1]))
+    }
+  }
+  # bucket = 0 is still refused when the supervised model hashes word n-grams
+  testthat::expect_error(f3_train(td, bucket = 0, wordNgrams = 2), "'bucket'")
+})
+
+
+testthat::test_that("a negative bucket gives an error naming the argument", {
+  testthat::skip_if_not(f3_checks_exist(), "the old code aborts R on a negative bucket")
+  td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
+  testthat::expect_error(f3_train(td, bucket = -1, wordNgrams = 2), "'bucket' argument must not be negative")
+  testthat::expect_error(f3_train(td, bucket = -1, maxn = 3), "'bucket' argument must not be negative")
+})
+
+
+testthat::test_that("a negative bucket with no n-gram hashed gives an error instead of aborting R", {
+  testthat::skip_if_not(f3_negative_bucket_checked(), "the old code aborts R on these calls")
+  td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
+  # maxn != 0 keeps the bucket, but minn > maxn or minn < 0 builds no character n-gram
+  for (cmd in c("supervised", "skipgram", "cbow")) {
+    testthat::expect_error(f3_train(td, command = cmd, minn = 5, maxn = 4, bucket = -1), "'bucket'")
+    testthat::expect_error(f3_train(td, command = cmd, minn = -1, maxn = 3, bucket = -1), "'bucket'")
+  }
+  # skipgram / cbow keep the bucket with wordNgrams > 1 but hash no word n-gram
+  testthat::expect_error(f3_train(td, command = "skipgram", wordNgrams = 2, maxn = 0, bucket = -1), "'bucket'")
+  testthat::expect_error(f3_train(td, command = "cbow", wordNgrams = 2, maxn = 0, bucket = -1), "'bucket'")
+  # at the bound: bucket = 0 is valid in the same calls
+  testthat::expect_error(f3_train(td, command = "skipgram", minn = 5, maxn = 4, bucket = 0), NA)
+  testthat::expect_error(f3_train(td, command = "skipgram", wordNgrams = 2, maxn = 0, bucket = 0), NA)
+  # without n-grams the bucket is ignored (set to 0), so -1 still trains
+  testthat::expect_error(f3_train(td, command = "skipgram", wordNgrams = 1, maxn = 0, bucket = -1), NA)
+})
+
+
+testthat::test_that("argument checks agree with a reference rule written in R over a grid", {
+  testthat::skip_if_not(f3_negative_bucket_checked(), "the old code hangs or aborts R on part of the grid")
+  td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
+  # skipgram and cbow share the argument rule (cbow has its own tests above)
   grid <- expand.grid(command = c("supervised", "skipgram"), thread = c(-1, 0, 1, 2),
                       dim = c(-1, 0, 2), bucket = c(-1, 0, 1, 10), wordNgrams = c(1, 2),
-                      maxn = c(-1, 0, 3), stringsAsFactors = FALSE)
-  # keep the grid small: every bucket / n-gram combination, thread and dim on their own
-  keep <- (grid$dim == 2 & grid$thread == 1) |
-          (grid$bucket == 10 & grid$wordNgrams == 1 & grid$maxn == 0)
+                      maxn = c(-1, 0, 3), minn = c(-1, 3, 5), stringsAsFactors = FALSE)
+  # keep the grid small (each valid row trains a model): every bucket / n-gram
+  # combination at the bounds -1, 0, 1, then bucket 10, thread and dim on their own
+  keep <- (grid$dim == 2 & grid$thread == 1 & (grid$bucket != 10 | grid$minn == 3)) |
+          (grid$bucket == 10 & grid$wordNgrams == 1 & grid$maxn == 0 & grid$minn == 3)
   grid <- grid[keep, ]
   for (i in seq_len(nrow(grid))) {
     g <- grid[i, ]
-    minn <- if (g$command == "supervised") 0 else 3
-    bad <- f3_expected_bad(g$command, g$thread, g$dim, g$bucket, g$wordNgrams, g$maxn, minn)
+    bad <- f3_expected_bad(g$command, g$thread, g$dim, g$bucket, g$wordNgrams, g$maxn, g$minn)
     msg <- f3_error(f3_train(td, command = g$command, thread = g$thread, dim = g$dim,
                              bucket = g$bucket, wordNgrams = g$wordNgrams, maxn = g$maxn,
-                             minn = minn))
+                             minn = g$minn))
     label <- paste(names(g), unlist(g), sep = " = ", collapse = ", ")
     if (any(bad)) {
       first_bad <- names(bad)[bad][1]

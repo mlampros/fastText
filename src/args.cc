@@ -208,9 +208,14 @@ void Args::parseArgs(const std::vector<std::string>& args) {
     // and maxn, so a negative maxn means no upper limit and a negative minn means
     // no n-gram at all: character n-grams are built when this is true.
     bool uses_char_ngrams = maxn != 0 && minn >= 0 && (maxn < 0 || minn <= maxn);
-    bool uses_ngrams = wordNgrams > 1 || uses_char_ngrams;
+    // word n-grams are hashed only by the supervised line reader; the input
+    // matrix has nwords + bucket rows, so a negative bucket is never valid
+    bool uses_ngrams = (command == "supervised" && wordNgrams > 1) || uses_char_ngrams;
+    if (bucket < 0) {
+      Rcpp::stop("the 'bucket' argument must not be negative (got " + std::to_string(bucket) + ")");
+    }
     if (uses_ngrams && bucket < 1) {
-      Rcpp::stop("the 'bucket' argument must be at least 1 when word n-grams (wordNgrams > 1) or character n-grams (maxn > 0) are used (got " + std::to_string(bucket) + ")");
+      Rcpp::stop("the 'bucket' argument must be at least 1 when word n-grams (supervised, wordNgrams > 1) or character n-grams (maxn > 0) are used (got " + std::to_string(bucket) + ")");
     }
   }
 }
