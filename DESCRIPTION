@@ -17,7 +17,7 @@ Imports:
     glue,
     data.table,
     stats
-Depends: R(>= 3.2.3)
+Depends: R(>= 3.5.0)
 LinkingTo: Rcpp
 Suggests: 
     testthat, 

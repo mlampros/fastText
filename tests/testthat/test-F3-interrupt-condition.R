@@ -39,9 +39,28 @@ testthat::test_that("an R time limit stops training with R's catchable error and
 })
 
 
+# TRUE when this R process ignores SIGINT: R keeps a SIG_IGN it inherits (for example
+# when it is started as a background or batch job), and then no signal reaches it.
+# Linux only (/proc); NA elsewhere.
+f3i_sigint_ignored <- function() {
+  status <- "/proc/self/status"
+  if (!file.exists(status)) return(NA)
+  line <- grep("^SigIgn:", readLines(status, warn = FALSE), value = TRUE)
+  if (length(line) != 1L) return(NA)
+  mask <- trimws(sub("^SigIgn:", "", line))
+  # SIGINT is signal 2: bit value 2 of the last hexadecimal digit of the mask
+  last <- strtoi(substring(mask, nchar(mask)), 16L)
+  if (is.na(last)) return(NA)
+  bitwAnd(last, 2L) != 0L
+}
+
+
 testthat::test_that("a user interrupt during training stays an R interrupt (1 and 2 threads)", {
-  # the interrupt (SIGINT, as from Ctrl+C) is sent by a forked R process
+  # the interrupt (SIGINT, as from Ctrl+C) is sent by a forked R process: not on CRAN,
+  # and only where this R process can receive SIGINT
+  testthat::skip_on_cran()
   testthat::skip_on_os("windows")
+  testthat::skip_if(isTRUE(f3i_sigint_ignored()), "SIGINT is ignored in this R process")
   td <- tempfile(); dir.create(td); on.exit(unlink(td, recursive = TRUE))
   big <- f3i_big_input(td)
   pid <- Sys.getpid()
