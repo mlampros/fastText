@@ -6,9 +6,13 @@
 
 f6_train <- function(dir, thread = 1) {
   log_file <- file.path(dir, paste0("log_", thread, ".txt"))
+  # 20 copies of the fixture: with 1 copy an optimised build can end training
+  # before any log line below 10% is written
+  input <- file.path(dir, paste0("input_", thread, ".txt"))
+  writeLines(rep(readLines(testthat::test_path("cooking_supervised.txt")), 20), input)
   console <- utils::capture.output(
     fasttext_interface(list(command = "supervised",
-                            input = testthat::test_path("cooking_supervised.txt"),
+                            input = input,
                             output = file.path(dir, paste0("m_", thread)), dim = 5,
                             verbose = 2, thread = thread, epoch = 20, bucket = 1000),
                        path_output = log_file, MilliSecs = 1))
