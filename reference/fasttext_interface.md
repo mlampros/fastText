@@ -39,7 +39,10 @@ fasttext_interface(
 
   a boolean. If TRUE, in case that the *path_output* is not an empty
   string (""), then an existing file with the same output name will be
-  removed
+  removed. If FALSE, the output is appended to an existing file. The
+  training commands ('skipgram', 'cbow' and 'supervised') always
+  overwrite an existing progress-log file in *path_output*, whatever the
+  value of this parameter
 
 - print_process_time:
 

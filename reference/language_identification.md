@@ -20,7 +20,10 @@ language_identification(
 - input_obj:
 
   either a valid character string to a valid path where each line
-  represents a different text extract or a vector of text extracts
+  represents a different text extract or a vector of text extracts. A
+  character vector of length 1 that names an existing file is read as a
+  file; otherwise each element is one text extract, and line breaks
+  inside an element are replaced by spaces
 
 - pre_trained_language_model_path:
 
@@ -38,8 +41,9 @@ language_identification(
 
 - threads:
 
-  an integer specifying the number of threads to run in parallel. This
-  parameter applies only if k \> 1
+  an integer specifying the number of threads. It is kept for backward
+  compatibility and has no effect, because the predictions are converted
+  in a vectorised way
 
 - verbose:
 
@@ -47,9 +51,12 @@ language_identification(
 
 ## Value
 
-an object of class data.table which includes two or more columns with
-the names 'iso_lang_N' and 'prob_N' where 'N' corresponds to 1 to 'k'
-input parameter
+an object of class data.table with one row per text extract (per element
+of a character vector, or per line of the input file) which includes two
+or more columns with the names 'iso_lang_N' and 'prob_N' where 'N'
+corresponds to 1 to 'k' input parameter. Labels with a probability below
+'th' (or beyond the number of labels of the model) are NA. For k = 1 the
+'prob_1' column is numeric, for k \> 1 all columns are of type character
 
 ## References
 
@@ -79,15 +86,12 @@ dtbl_out <- language_identification(
   verbose = TRUE
 )
 #> The 'fasttext' algorithm starts ...
-#> Conversion of the predicted labels and probabilities for k = 3 and threads = 1 ... 
+#> Conversion of the predicted labels and probabilities for k = 3 ... 
 #> The predicted labels will be loaded from the temporary file ...
-#> The temporary files will be removed ...
 #> Elapsed time: 0 hours and 0 minutes and 0 seconds. 
 dtbl_out
-#>    iso_lang_1   prob_1 iso_lang_2     prob_2 iso_lang_3     prob_3
-#>        <char>   <char>     <char>     <char>     <char>     <char>
-#> 1:         es 0.910368         fr  0.0177581         pt  0.0164652
-#> 2:         es 0.849259         ca  0.0497277         fr  0.0141624
-#> 3:         en 0.927154         pt 0.00641008         ru 0.00501036
-#> 4:         en   0.9014         de  0.0311772         ru 0.00573721
+#>    iso_lang_1   prob_1 iso_lang_2    prob_2 iso_lang_3     prob_3
+#>        <char>   <char>     <char>    <char>     <char>     <char>
+#> 1:         es  0.90167         ca 0.0189368         fr  0.0156241
+#> 2:         en 0.931291         de 0.0114042         es 0.00499925
 ```

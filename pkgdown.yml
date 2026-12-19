@@ -1,10 +1,10 @@
 pandoc: 3.8.3
-pkgdown: 2.2.0
+pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   language_identification: language_identification.html
   the_fastText_R_package: the_fastText_R_package.html
-last_built: 2026-06-12T12:52Z
+last_built: 2026-12-19T14:48Z
 urls:
   reference: https://mlampros.github.io/fastText/reference
   article: https://mlampros.github.io/fastText/articles
