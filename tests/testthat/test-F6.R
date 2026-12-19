@@ -4,12 +4,12 @@
 # Before, the file used one significant digit: 45.3% was written as "5e+01%"
 # and 100% as "1e+02%".
 
-f6_train <- function(dir, thread = 1) {
+f6_train <- function(dir, thread = 1, copies = 20) {
   log_file <- file.path(dir, paste0("log_", thread, ".txt"))
-  # 20 copies of the fixture: with 1 copy an optimised build can end training
-  # before any log line below 10% is written
+  # several copies of the fixture: with 1 copy an optimised build can end training
+  # after only a few log lines
   input <- file.path(dir, paste0("input_", thread, ".txt"))
-  writeLines(rep(readLines(testthat::test_path("cooking_supervised.txt")), 20), input)
+  writeLines(rep(readLines(testthat::test_path("cooking_supervised.txt")), copies), input)
   console <- utils::capture.output(
     fasttext_interface(list(command = "supervised",
                             input = input,
@@ -46,7 +46,9 @@ test_that("the log file gives the same progress as the console line", {
 
 test_that("every progress value has one decimal and lies in [0, 100.x]", {
   dir <- tempfile(); dir.create(dir); on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  res <- f6_train(dir)
+  # a longer training: the 1 ms sleep can take 15 ms or more (e.g. on Windows), and
+  # with a short one the first log line can already be past 10%
+  res <- f6_train(dir, copies = 200)
   p <- f6_progress_value(res$file)
   expect_false(anyNA(p))
   # base-R reference: a 1-decimal number of width 5, as sprintf("%5.1f") writes it
