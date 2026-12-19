@@ -105,9 +105,10 @@ f6_train_short <- function(dir, thread, run) {
   list(file = readLines(log_file), console = grep("^Progress:", console, value = TRUE))
 }
 
-test_that("progress stops at 100% and the learning rate at 0 (1 and 4 threads)", {
+# at most 2 threads (CRAN allows at most 2 cores during checks)
+test_that("progress stops at 100% and the learning rate at 0 (1 and 2 threads)", {
   dir <- tempfile(); dir.create(dir); on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  for (thread in c(1, 4)) {
+  for (thread in c(1, 2)) {
     for (run in 1:3) {
       res <- f6_train_short(dir, thread, run)
       p <- f6_progress_value(res$file)
