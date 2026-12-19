@@ -336,6 +336,18 @@ void write_to_file(std::ofstream& out, std::string pth, bool remove_previous_fil
     }
   }
   out.open(pth, std::ios::app);                     // https://stackoverflow.com/a/6932446
+  if (pth != "" && !out.is_open()) {                // e.g. a folder that does not exist ('test' calls it also with pth = "")
+    Rcpp::stop("Output file cannot be opened: " + pth);
+  }
+}
+
+
+// stop if an input file cannot be opened (before the output file is touched)
+
+void check_input_file(const std::ifstream& infile, const std::string& pth_input) {
+  if (!infile.is_open()) {
+    Rcpp::stop("Input file cannot be opened: " + pth_input);
+  }
 }
 
 
@@ -541,6 +553,7 @@ void printWordVectors(const std::vector<std::string> args, std::string pth_input
   }
 
   std::ifstream infile(pth_input);
+  check_input_file(infile, pth_input);
 
   if (args.size() != 3) {
     printPrintWordVectorsUsage();
@@ -606,6 +619,7 @@ void printSentenceVectors(const std::vector<std::string> args, std::string pth_i
   }
 
   std::ifstream infile(pth_input);
+  check_input_file(infile, pth_input);
 
   if (args.size() != 3) {
     printPrintSentenceVectorsUsage();
@@ -712,6 +726,7 @@ void analogies(const std::vector<std::string> args, std::string pth_input, std::
   }
 
   std::ifstream infile(pth_input);
+  check_input_file(infile, pth_input);
 
   int32_t k;
   if (args.size() == 3) {

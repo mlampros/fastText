@@ -14,7 +14,7 @@ language_identification(
 )
 }
 \arguments{
-\item{input_obj}{either a valid character string to a valid path where each line represents a different text extract or a vector of text extracts}
+\item{input_obj}{either a valid character string to a valid path where each line represents a different text extract or a vector of text extracts. A character vector of length 1 that names an existing file is read as a file; otherwise each element is one text extract, and line breaks inside an element are replaced by spaces}
 
 \item{pre_trained_language_model_path}{a valid character string to the pre-trained language identification model path, for more info see https://fasttext.cc/docs/en/language-identification.html}
 
@@ -22,12 +22,12 @@ language_identification(
 
 \item{th}{probability threshold (0.0 by default)}
 
-\item{threads}{an integer specifying the number of threads to run in parallel. This parameter applies only if k > 1}
+\item{threads}{an integer specifying the number of threads. It is kept for backward compatibility and has no effect, because the predictions are converted in a vectorised way}
 
 \item{verbose}{if TRUE then information will be printed out in the console}
 }
 \value{
-an object of class data.table which includes two or more columns with the names 'iso_lang_N' and 'prob_N' where 'N' corresponds to 1 to 'k' input parameter
+an object of class data.table with one row per text extract (per element of a character vector, or per line of the input file) which includes two or more columns with the names 'iso_lang_N' and 'prob_N' where 'N' corresponds to 1 to 'k' input parameter. Labels with a probability below 'th' (or beyond the number of labels of the model) are NA. For k = 1 the 'prob_1' column is numeric, for k > 1 all columns are of type character
 }
 \description{
 Language Identification using fastText

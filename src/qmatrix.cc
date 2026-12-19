@@ -10,6 +10,7 @@
 
 #include <assert.h>
 #include <iostream>
+#include <stdexcept>
 
 namespace fasttext {
 
@@ -97,6 +98,9 @@ void QMatrix::load(std::istream& in) {
   in.read((char*)&m_, sizeof(m_));
   in.read((char*)&n_, sizeof(n_));
   in.read((char*)&codesize_, sizeof(codesize_));
+  if (in.fail() || m_ < 0 || n_ < 0 || codesize_ < 0) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   codes_ = std::vector<uint8_t>(codesize_);
   in.read((char*)codes_.data(), codesize_ * sizeof(uint8_t));
   pq_ = std::unique_ptr<ProductQuantizer>(new ProductQuantizer());
@@ -104,6 +108,9 @@ void QMatrix::load(std::istream& in) {
   if (qnorm_) {
     norm_codes_ = std::vector<uint8_t>(m_);
     in.read((char*)norm_codes_.data(), m_ * sizeof(uint8_t));
+    if (in.fail()) {
+      throw std::invalid_argument("Model file is truncated or corrupt!");
+    }
     npq_ = std::unique_ptr<ProductQuantizer>(new ProductQuantizer());
     npq_->load(in);
   }

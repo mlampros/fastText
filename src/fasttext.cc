@@ -199,6 +199,9 @@ void FastText::loadModel(const std::string& filename) {
     throw std::invalid_argument(filename + " cannot be opened for loading!");
   }
   if (!checkModel(ifs)) {
+    if (ifs.fail()) {
+      throw std::invalid_argument("Model file is truncated or corrupt!");
+    }
     throw std::invalid_argument(filename + " has wrong file format!");
   }
   loadModel(ifs);
@@ -212,6 +215,9 @@ void FastText::loadModel(std::istream& in) {
   qinput_ = std::make_shared<QMatrix>();
   qoutput_ = std::make_shared<QMatrix>();
   args_->load(in);
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (version == 11 && args_->model == model_name::sup) {
     // backward compatibility: old supervised models do not use char ngrams.
     args_->maxn = 0;
@@ -220,6 +226,9 @@ void FastText::loadModel(std::istream& in) {
 
   bool quant_input;
   in.read((char*)&quant_input, sizeof(bool));
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (quant_input) {
     quant_ = true;
     qinput_->load(in);
@@ -235,6 +244,9 @@ void FastText::loadModel(std::istream& in) {
   }
 
   in.read((char*)&args_->qout, sizeof(bool));
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   if (quant_ && args_->qout) {
     qoutput_->load(in);
   } else {
@@ -272,7 +284,8 @@ void FastText::printInfo(real progress, real loss, std::ostream& log_stream, std
 
   if (pth != "") {
     std::stringstream stream;
-    stream << "Progress: " << std::setprecision(1) << std::setw(5) << progress << "%" << " words/sec/thread: " << std::setw(7) << int64_t(wst) << " lr: " << std::setw(9) << std::setprecision(6) << lr << " loss: " << std::setw(9) << std::setprecision(6) << loss << " ETA: " << std::setw(3) << etah << "h" << std::setw(2) << etam << "m\n";
+    // progress with 1 decimal (std::fixed) as on the console; lr and loss keep 6 significant digits
+    stream << "Progress: " << std::fixed << std::setprecision(1) << std::setw(5) << progress << "%" << std::defaultfloat << " words/sec/thread: " << std::setw(7) << int64_t(wst) << " lr: " << std::setw(9) << std::setprecision(6) << lr << " loss: " << std::setw(9) << std::setprecision(6) << loss << " ETA: " << std::setw(3) << etah << "h" << std::setw(2) << etam << "m\n";
     out << stream.str();
   }
 
@@ -653,7 +666,7 @@ void FastText::trainThread(int32_t threadId) {
   const int64_t ntokens = dict_->ntokens();
   int64_t localTokenCount = 0;
   std::vector<int32_t> line, labels;
-  while (tokenCount_ < args_->epoch * ntokens) {
+  while (tokenCount_ < args_->epoch * ntokens && !stopTraining_) {
     real progress = real(tokenCount_) / (args_->epoch * ntokens);
     real lr = args_->lr * (1.0 - progress);
     if (args_->model == model_name::sup) {
@@ -737,6 +750,14 @@ void FastText::train(const Args& args, std::string pth = "", int MilliSecs = 100
   dict_->readFromFile(ifs);
   ifs.close();
 
+  // a supervised model without labels has an empty output matrix: predicting with it
+  // would read past the end of the output vector
+  if (args_->model == model_name::sup && dict_->nlabels() == 0) {
+    throw std::invalid_argument(
+        "The input file has no labels for supervised training: no word starts with the label prefix '" +
+        args_->label + "' (the 'label' argument) at least 'minCountLabel' times!");
+  }
+
   if (args_->pretrainedVectors.size() != 0) {
     loadVectors(args_->pretrainedVectors);
   } else {
@@ -760,11 +781,25 @@ void FastText::train(const Args& args, std::string pth = "", int MilliSecs = 100
   }
 }
 
+// Called through Rcpp::unwindProtect(): an interrupt or an R error (e.g. an elapsed
+// time limit) raised here does not jump over the C++ frames of the training; it becomes
+// a C++ exception that keeps R's condition, which R raises again once the C++ frames
+// are gone (an interrupt stays an interrupt, a time limit stays R's own error).
+static SEXP fasttext_check_interrupt(void* /*unused*/) {
+  R_CheckUserInterrupt();
+  return R_NilValue;
+}
+
 void FastText::startThreads(std::string pth, int MilliSecs) {
 
+  // without a worker thread the wait loop below would never end
+  if (args_->thread < 1) {
+    Rcpp::stop("the 'thread' argument must be at least 1 (got " + std::to_string(args_->thread) + ")");
+  }
   start_ = std::chrono::steady_clock::now();
   tokenCount_ = 0;
   loss_ = -1;
+  stopTraining_ = false;
   std::vector<std::thread> threads;
   for (int32_t i = 0; i < args_->thread; i++) {
     // threads.push_back(std::thread([=]() { trainThread(i); }));                   // this gives warning: implicit capture of 'this' via '[=]' is deprecated in C++20 [-Wdeprecated]
@@ -792,8 +827,20 @@ void FastText::startThreads(std::string pth, int MilliSecs) {
   // Same condition as trainThread
   while (tokenCount_ < args_->epoch * ntokens) {
     std::this_thread::sleep_for(std::chrono::milliseconds(MilliSecs));      // 100
+    // only the main thread calls R; on an interrupt or an R error the workers see the
+    // atomic flag and return, and all of them are joined before the condition leaves
+    try {
+      Rcpp::unwindProtect(fasttext_check_interrupt, NULL);
+    } catch (...) {
+      stopTraining_ = true;
+      for (int32_t i = 0; i < args_->thread; i++) {
+        threads[i].join();
+      }
+      throw;
+    }
     if (loss_ >= 0 && args_->verbose > 1) {
-      real progress = real(tokenCount_) / (args_->epoch * ntokens);
+      // the workers may count their last lines past the end during the sleep: at most 100%
+      real progress = std::min(real(tokenCount_) / (args_->epoch * ntokens), real(1.0));
       Rcpp::Rcout << "\r";
       printInfo(progress, loss_, Rcpp::Rcout, out, pth);
     }

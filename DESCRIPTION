@@ -10,15 +10,15 @@ Description: An interface to the 'fastText' <https://github.com/facebookresearch
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports: 
-    Rcpp (>= 1.0.0), 
+    Rcpp (>= 1.0.10),
     ggplot2, 
     grid, 
     utils,
     glue,
     data.table,
     stats
-Depends: R(>= 3.2.3)
-LinkingTo: Rcpp
+Depends: R(>= 3.5.0)
+LinkingTo: Rcpp (>= 1.0.10)
 Suggests: 
     testthat, 
     covr,

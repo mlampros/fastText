@@ -457,14 +457,24 @@ void Dictionary::load(std::istream& in) {
   in.read((char*)&nlabels_, sizeof(int32_t));
   in.read((char*)&ntokens_, sizeof(int64_t));
   in.read((char*)&pruneidx_size_, sizeof(int64_t));
+  if (in.fail() || size_ < 0 || nwords_ < 0 || nlabels_ < 0) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   for (int32_t i = 0; i < size_; i++) {
-    char c;
+    int c;
     entry e;
+    // at the end of the file get() returns EOF (never 0): stop there
     while ((c = in.get()) != 0) {
-      e.word.push_back(c);
+      if (c == std::char_traits<char>::eof()) {
+        throw std::invalid_argument("Model file is truncated or corrupt!");
+      }
+      e.word.push_back(static_cast<char>(c));
     }
     in.read((char*)&e.count, sizeof(int64_t));
     in.read((char*)&e.type, sizeof(entry_type));
+    if (in.fail()) {
+      throw std::invalid_argument("Model file is truncated or corrupt!");
+    }
     words_.push_back(e);
   }
   pruneidx_.clear();
@@ -473,6 +483,9 @@ void Dictionary::load(std::istream& in) {
     int32_t second;
     in.read((char*)&first, sizeof(int32_t));
     in.read((char*)&second, sizeof(int32_t));
+    if (in.fail()) {
+      throw std::invalid_argument("Model file is truncated or corrupt!");
+    }
     pruneidx_[first] = second;
   }
   initTableDiscard();

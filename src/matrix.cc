@@ -113,8 +113,14 @@ void Matrix::save(std::ostream& out) {
 void Matrix::load(std::istream& in) {
   in.read((char*)&m_, sizeof(int64_t));
   in.read((char*)&n_, sizeof(int64_t));
+  if (in.fail() || m_ < 0 || n_ < 0) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
   data_ = std::vector<real>(m_ * n_);
   in.read((char*)data_.data(), m_ * n_ * sizeof(real));
+  if (in.fail()) {
+    throw std::invalid_argument("Model file is truncated or corrupt!");
+  }
 }
 
 void Matrix::dump(std::ostream& out) const {

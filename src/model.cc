@@ -181,6 +181,10 @@ void Model::predict(
   if (args_->model != model_name::sup) {
     throw std::invalid_argument("Model needs to be supervised for prediction!");
   }
+  // a model saved after training on data without labels has 0 output rows
+  if (osz_ <= 0) {
+    throw std::invalid_argument("The model has no labels, so it cannot predict!");
+  }
   heap.reserve(k + 1);
   computeHidden(input, hidden);
   if (args_->loss == loss_name::hs) {

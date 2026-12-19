@@ -46,6 +46,7 @@ class FastText {
 
   std::atomic<int64_t> tokenCount_{};
   std::atomic<real> loss_{};
+  std::atomic<bool> stopTraining_{false};       // set by the main thread when R is interrupted
 
   std::chrono::steady_clock::time_point start_;
   void signModel(std::ostream&);
