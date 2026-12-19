@@ -27,7 +27,8 @@ testthat::test_that("an R time limit stops training with R's catchable error and
       res <- local({
         on.exit(setTimeLimit(), add = TRUE)
         setTimeLimit(elapsed = 0.5, transient = TRUE)
-        tryCatch({ f3i_train(td, big, thread = th, epoch = 5 * th); "finished" },
+        # many epochs: the training must not finish before the limit on a fast machine
+        tryCatch({ f3i_train(td, big, thread = th, epoch = 500 * th); "finished" },
                  error = function(e) conditionMessage(e))
       })
     })
