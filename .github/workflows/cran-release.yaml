@@ -9,10 +9,11 @@
 #   sanitizers  memory errors and undefined behaviour in the compiled code (gcc-asan, ...)
 #   valgrind    use of uninitialised values and other memory errors, one job per test file
 #   revdep      R CMD check of the CRAN packages that use this package, old against new version
-#   ready       summary of the run; if all is fine, a DRAFT release with the package and the text
-#               for CRAN's comment field. A draft is visible only to people who can write here
+#   ready       summary of the run; if all is fine, a public PRE-RELEASE (tag v<version>) with the
+#               package and the text for CRAN's comment field
 #
-# After CRAN has accepted the package: publish the draft (this creates the tag v<version>).
+# When the version is on CRAN, cran-accepted.yaml turns the pre-release into a normal release. If
+# CRAN does not accept it: push a higher version. The old pre-release stays, with a note.
 # Packages without compiled code, or without dependents, skip those jobs.
 # The scripts are in .github/cran/ and .github/revdep/
 
@@ -54,7 +55,7 @@ jobs:
       dependents: ${{ steps.revdep.outputs.dependents }}
       groups: ${{ steps.revdep.outputs.groups }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -85,7 +86,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -126,7 +127,7 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: package
           path: dist/*.tar.gz
@@ -150,7 +151,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -172,7 +173,7 @@ jobs:
           texlive-latex-base texlive-latex-recommended texlive-latex-extra
           texlive-fonts-recommended texlive-fonts-extra texinfo tidy qpdf
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: dist
@@ -183,14 +184,14 @@ jobs:
           CHECK_FULL: ${{ matrix.config.full }}
         run: Rscript .github/cran/check.R
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-check-${{ strategy.job-index }}
           path: check-results/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: logs-check-${{ strategy.job-index }}
@@ -204,7 +205,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -216,7 +217,7 @@ jobs:
         with:
           packages: any::urlchecker, any::jsonlite, any::xml2
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: dist
@@ -224,7 +225,7 @@ jobs:
       - name: Check the links
         run: Rscript .github/cran/links.R
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-links
@@ -247,9 +248,9 @@ jobs:
       _R_CHECK_FORCE_SUGGESTS_: "false"
       _R_CHECK_CRAN_INCOMING_: "false"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: dist
@@ -279,7 +280,7 @@ jobs:
           fi
           exit $FOUND
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: logs-${{ matrix.platform }}
@@ -303,9 +304,9 @@ jobs:
       matrix:
         unit: ${{ fromJSON(needs.plan.outputs.units) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: dist
@@ -322,14 +323,14 @@ jobs:
           VALGRIND_TIMEOUT_MIN: "300"
         run: Rscript .github/cran/valgrind.R
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-valgrind-${{ matrix.unit.id }}
           path: check-results/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: logs-valgrind-${{ matrix.unit.id }}
@@ -349,7 +350,7 @@ jobs:
     env:
       REVDEP_PACKAGES: ${{ matrix.packages }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # the code of other packages runs in this job
 
@@ -368,7 +369,7 @@ jobs:
       - name: Check the dependents with the CRAN version and with this commit
         run: Rscript .github/revdep/check.R
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-revdep-${{ matrix.group }}
@@ -381,9 +382,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write        # for the draft release
+      contents: write        # for the pre-release
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -395,12 +396,12 @@ jobs:
         run: install.packages("jsonlite")
         shell: Rscript {0}
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: results-*
           path: results
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         if: needs.build.result == 'success'
         with:
           name: package
@@ -419,11 +420,11 @@ jobs:
           ALLOW_DEPENDENTS: ${{ inputs.allow-dependents }}
         run: Rscript .github/cran/ready.R
 
-      - name: Draft release
+      - name: Pre-release
         if: steps.ready.outputs.create == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PACKAGE: ${{ needs.plan.outputs.package }}
           VERSION: ${{ needs.plan.outputs.version }}
-        run: bash .github/cran/draft.sh
+        run: bash .github/cran/release.sh

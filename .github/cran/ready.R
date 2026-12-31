@@ -1,5 +1,5 @@
 # Puts the results of all jobs together: the summary page, the text for CRAN's comment field and
-# the decision about the draft release.
+# the decision about the pre-release.
 # Input:  NEEDS (the results of the jobs, JSON), results/ (the check-results of all jobs and the
 #         revdep results), PACKAGE, VERSION, CRAN_VERSION, RELEASE, ALLOW_DEPENDENTS, dist/
 # Output: release/cran-comments.txt, release/notes.md, and the step output 'create'
@@ -127,10 +127,12 @@ writeLines(comments, "release/cran-comments.txt", useBytes = TRUE)
 writeLines(c(if (is.null(news)) paste(package, version) else news), "release/notes.md", useBytes = TRUE)
 
 if (create) page <- c(page, "", "### What to do now", "",
-  sprintf("1. Open the [releases page](%s/%s/releases) and download `%s` from the draft \"%s %s\".", Sys.getenv("GITHUB_SERVER_URL"), Sys.getenv("GITHUB_REPOSITORY"), detail[["build"]], package, version),
+  sprintf("1. Open the [pre-release v%s](%s/%s/releases/tag/v%s) and download `%s`.", version, Sys.getenv("GITHUB_SERVER_URL"), Sys.getenv("GITHUB_REPOSITORY"), version, detail[["build"]]),
   "2. Upload it at https://cran.r-project.org/submit.html and paste the text of `cran-comments.txt` as the comment. Read it first.",
   "3. Click the link in the email that CRAN sends you.",
-  "4. When the package is on CRAN, publish the draft: this creates the tag.",
+  "",
+  "Then there is nothing more to do: when the version is on CRAN, the workflow `cran-accepted` turns the pre-release into a release (twice a day, or at once with its button \"Run workflow\").",
+  "If CRAN does not accept it, fix the problem, raise the version and push.",
   fold("cran-comments.txt", comments))
 
 summary_page(page)

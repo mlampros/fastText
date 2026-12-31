@@ -1,6 +1,7 @@
 # R CMD check --as-cran on the built package. Fails on an ERROR or WARNING.
 # Input:  CRAN_RELEASE_TARBALL_DIR; CHECK_LABEL; CHECK_FULL ("true": also the PDF manual and the
-#         checks CRAN does on incoming packages). Output: check-results/check-<label>.json
+#         checks CRAN does on incoming packages); CHECK_ALL_TESTS ("true": also the tests that
+#         CRAN skips). Output: check-results/check-<label>.json
 
 label <- Sys.getenv("CHECK_LABEL", "local")
 full <- identical(Sys.getenv("CHECK_FULL"), "true")
@@ -13,7 +14,8 @@ Sys.setenv(
   "_R_CHECK_FORCE_SUGGESTS_" = "false",
   "_R_CHECK_SYSTEM_CLOCK_" = "0",          # no question to a time server, which often fails
   "_R_CHECK_TESTS_NLINES_" = "0",
-  NOT_CRAN = "false"                       # the same tests as on CRAN
+  # the same tests as on CRAN, or also those with skip_on_cran()
+  NOT_CRAN = if (identical(Sys.getenv("CHECK_ALL_TESTS"), "true")) "true" else "false"
 )
 if (!nzchar(Sys.which(Sys.getenv("R_TIDYCMD", "tidy")))) Sys.setenv("_R_CHECK_RD_VALIDATE_RD2HTML_" = "false")
 Sys.unsetenv(c("CI", "GITHUB_ACTIONS"))    # CRAN does not set them either

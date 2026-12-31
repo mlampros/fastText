@@ -27,7 +27,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push with a new version for CRAN (higher than on CRAN) is checked by cran-release.yaml, which
+  # runs the same sanitizers: skip them here, so that they do not run twice
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare the version with CRAN
+        id: plan
+        run: |
+          PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION | tr -d '\r')
+          VERSION=$(sed -n 's/^Version:[[:space:]]*//p' DESCRIPTION | tr -d '\r')
+          curl -fsSL --retry 3 -o /tmp/PACKAGES https://cloud.r-project.org/src/contrib/PACKAGES || true
+          CRAN=$(awk -v p="$PKG" '$1 == "Package:" {f = ($2 == p)} f && $1 == "Version:" {print $2; exit}' /tmp/PACKAGES || true)
+          RUN=true
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/workflows/cran-release.yaml ] &&
+             [ -n "$CRAN" ] && [ "$VERSION" != "$CRAN" ] &&
+             [ "$(printf '%s\n' "$CRAN" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ]; then
+            RUN=false
+          fi
+          echo "$PKG: here $VERSION, on CRAN ${CRAN:-unknown}: run the sanitizers here: $RUN"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     name: ${{ matrix.platform }}
     timeout-minutes: 30
@@ -45,7 +73,7 @@ jobs:
       _R_CHECK_FORCE_SUGGESTS_: "false"
       _R_CHECK_CRAN_INCOMING_: "false"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: R version
         run: R --version | head -n 1
@@ -99,7 +127,7 @@ jobs:
 
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sanitizer-logs-${{ matrix.platform }}
           path: |

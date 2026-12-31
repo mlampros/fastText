@@ -48,7 +48,7 @@ output(package = package, version = version, cran_version = cran_version,
 
 summary_page(
   sprintf("## %s %s", package, version),
-  if (release) sprintf("New version for CRAN (CRAN has %s): all checks run, and a draft release is made if they pass.",
+  if (release) sprintf("New version for CRAN (CRAN has %s): all checks run, and a pre-release is made if they pass.",
                        if (nzchar(cran_version)) cran_version else "no version yet")
   else if (run) sprintf("CRAN has %s, so this is no new version. The checks were started by hand: no release is made.", cran_version)
   else sprintf("CRAN has %s: nothing to do. The checks start when the version in DESCRIPTION is higher.", cran_version)

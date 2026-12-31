@@ -1,0 +1,31 @@
+# Is a pre-release on CRAN now? Then it becomes a normal release, marked "Latest".
+# Runs twice a day; the button "Run workflow" does it at once.
+# The pre-releases are made by cran-release.yaml. The script is .github/cran/status.sh
+
+name: cran-accepted
+
+on:
+  schedule:
+    - cron: "17 5,17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write        # to change the releases
+
+concurrency:
+  group: cran-accepted
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Compare the pre-releases with CRAN
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/cran/status.sh
