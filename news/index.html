@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fastText</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,7 +38,13 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.9" id="fasttext-109">fastText 1.0.9<a class="anchor" aria-label="anchor" href="#fasttext-109"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.1.0" id="fasttext-110">fastText 1.1.0<a class="anchor" aria-label="anchor" href="#fasttext-110"></a></h2>
+<ul><li>I fixed the CRAN <em>valgrind</em> issue “Conditional jump or move depends on uninitialised value(s)”: loading a model file that is shorter than its header (for example an empty file) compared values that had not been read. Such a file gives the same R error as before (“Model file is truncated or corrupt!”).</li>
+<li>The compiled code can be called only through the registered routines (<code>R_forceSymbols()</code>), as CRAN asks for in the check of the <em>native routine registration</em>.</li>
+<li>I updated the links in the README.md file.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.9" id="fasttext-109">fastText 1.0.9<a class="anchor" aria-label="anchor" href="#fasttext-109"></a></h2><p class="text-muted">CRAN release: 2026-12-19</p>
 <ul><li>
 <code><a href="../reference/language_identification.html">language_identification()</a></code> now returns one row per input text (or per line of an input file). Before, with <code>k = 1</code> a text without any label above <code>th</code> was dropped (the rows no longer matched the inputs, and an error was raised when no text passed <code>th</code>), and a text containing line breaks gave several rows. Results can change for these inputs: such texts now give a row with <code>NA</code>, and line breaks inside a text are treated as spaces.</li>
 <li>
