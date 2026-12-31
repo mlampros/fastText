@@ -37,6 +37,15 @@
 using namespace fasttext;
 
 
+// Allow calls to the compiled code only through the registered routines, as CRAN asks for in the
+// check "native routine registration". Rcpp::compileAttributes() adds this function to
+// R_init_fastText() in RcppExports.cpp
+// [[Rcpp::init]]
+void force_registered_symbols(DllInfo *dll) {
+  R_forceSymbols(dll, TRUE);
+}
+
+
 //' Print Usage Information for all parameters
 //'
 //' @param verbose if TRUE then information will be printed in the console

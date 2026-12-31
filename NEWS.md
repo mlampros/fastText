@@ -1,4 +1,11 @@
 
+## fastText 1.1.0
+
+* I fixed the CRAN *valgrind* issue "Conditional jump or move depends on uninitialised value(s)": loading a model file that is shorter than its header (for example an empty file) compared values that had not been read. Such a file gives the same R error as before ("Model file is truncated or corrupt!").
+* The compiled code can be called only through the registered routines (`R_forceSymbols()`), as CRAN asks for in the check of the *native routine registration*.
+* I updated the links in the README.md file.
+
+
 ## fastText 1.0.9
 
 * `language_identification()` now returns one row per input text (or per line of an input file). Before, with `k = 1` a text without any label above `th` was dropped (the rows no longer matched the inputs, and an error was raised when no text passed `th`), and a text containing line breaks gave several rows. Results can change for these inputs: such texts now give a row with `NA`, and line breaks inside a text are treated as spaces.

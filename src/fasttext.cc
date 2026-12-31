@@ -138,13 +138,14 @@ void FastText::saveOutput() {
 }
 
 bool FastText::checkModel(std::istream& in) {
-  int32_t magic;
+  // a file shorter than the header leaves the value unread: check the stream first
+  int32_t magic = 0;
   in.read((char*)&(magic), sizeof(int32_t));
-  if (magic != FASTTEXT_FILEFORMAT_MAGIC_INT32) {
+  if (in.fail() || magic != FASTTEXT_FILEFORMAT_MAGIC_INT32) {
     return false;
   }
   in.read((char*)&(version), sizeof(int32_t));
-  if (version > FASTTEXT_VERSION) {
+  if (in.fail() || version > FASTTEXT_VERSION) {
     return false;
   }
   return true;

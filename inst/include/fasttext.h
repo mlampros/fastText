@@ -63,7 +63,7 @@ class FastText {
   void printInfo(real, real, std::ostream&, std::ofstream&, std::string);
 
   bool quant_;
-  int32_t version;
+  int32_t version{0};
   std::unique_ptr<Matrix> wordVectors_;
 
  public:
